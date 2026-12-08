@@ -1,0 +1,94 @@
+/* HydroBill - style.css
+   All the looks of the website: colors, layout and animations. */
+
+/* Colors and theme. Light "shallow lagoon" values first, then the dark "deep ocean" values. */
+:root{--s1:#0c557a;--s2:#06304d;--s3:#021a2e;--glass:rgba(8,40,64,.58);--ink:#e6f9ff;--mute:#9cc7da;--line:rgba(160,225,255,.25);--acc:#ff9b85;--accink:#4a1308;--err:#ffb3a8;--errbg:rgba(90,30,26,.75);--inp:rgba(2,26,46,.6);--hi:#7fd6ff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme="dark"]{--s1:#0c557a;--s2:#06304d;--s3:#021a2e;--glass:rgba(8,40,64,.58);--ink:#e6f9ff;--mute:#9cc7da;--line:rgba(160,225,255,.25);--inp:rgba(2,26,46,.6);--err:#ffb3a8;--errbg:rgba(90,30,26,.75);--hi:#7fd6ff}
+*{box-sizing:border-box}html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--s2);color:var(--ink);font:16px/1.55 "Outfit","Trebuchet MS",system-ui,sans-serif}
+/* UNDERWATER SCENE: the fixed background gradient */
+.scene{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:linear-gradient(180deg,var(--s1),var(--s2) 55%,var(--s3))}
+/* Light rays swaying down from the surface */
+.rays{position:absolute;inset:-20% -10% 25% -10%;background:repeating-linear-gradient(105deg,transparent 0 50px,rgba(255,255,255,.2) 85px,transparent 130px 210px);filter:blur(12px);transform-origin:top center;-webkit-mask-image:linear-gradient(#000,transparent 85%);mask-image:linear-gradient(#000,transparent 85%);animation:sway 13s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(-4deg) translateX(-3%);opacity:.55}to{transform:rotate(4deg) translateX(3%);opacity:1}}
+/* Soft drifting light patches (caustics) */
+.caus{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(40% 30% at 20% 30%,rgba(160,240,255,.28),transparent 70%),radial-gradient(35% 28% at 78% 55%,rgba(120,220,255,.24),transparent 70%);animation:caus 17s ease-in-out infinite alternate}
+@keyframes caus{to{transform:translate(7%,5%) scale(1.2)}}
+/* Rising bubbles (created by script.js) */
+.bub{position:absolute;bottom:-50px;border-radius:50%;background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.95),rgba(255,255,255,.15) 38%,rgba(130,225,255,.18));box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);animation:rise linear infinite}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}50%{transform:translate(24px,-55vh)}100%{transform:translate(-10px,-115vh);opacity:0}}
+/* Swimming fish (created by script.js) */
+.fish{position:absolute;left:-90px;animation:swim linear infinite}
+.fish.rl{left:auto;right:-90px;animation-name:swimr}
+.fish.rl svg{transform:scaleX(-1)}
+.fish svg{display:block;animation:fb 3s ease-in-out infinite}
+@keyframes swim{to{transform:translateX(calc(100vw + 180px))}}
+@keyframes swimr{to{transform:translateX(calc(-100vw - 180px))}}
+@keyframes fb{50%{transform:translateY(-8px) rotate(3deg)}}
+.fish.rl svg{animation-name:fbr}@keyframes fbr{0%,100%{transform:scaleX(-1) translateY(0)}50%{transform:scaleX(-1) translateY(-8px) rotate(-3deg)}}
+/* WATER LEVEL: rises with the usage you calculate */
+.level{position:fixed;left:0;right:0;bottom:0;height:var(--lvl,9%);z-index:0;pointer-events:none;transition:height 2.6s cubic-bezier(.3,.7,.2,1);background:linear-gradient(rgba(120,220,255,.3),rgba(30,140,210,.5))}
+/* Animated waves on the water surface */
+.wave{position:absolute;left:0;width:100%;top:-42px;height:48px;background-repeat:repeat-x;background-position:0 100%}
+.w1{background-size:1000px 48px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M0 60C200 0 400 0 600 60S1000 120 1200 60V120H0Z' fill='%2379d9f2' fill-opacity='.4'/%3E%3C/svg%3E");animation:drift 12s linear infinite}
+.w2{top:-30px;height:38px;background-size:700px 38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M0 60C200 0 400 0 600 60S1000 120 1200 60V120H0Z' fill='%23bdeeff' fill-opacity='.35'/%3E%3C/svg%3E");animation:drift 8s linear infinite reverse}
+@keyframes drift{to{background-position-x:1000px}}
+/* Small label showing the current water level */
+.gauge{position:absolute;top:10px;right:14px;font-size:.85rem;padding:4px 12px;border-radius:99px;background:var(--glass);border:1px solid var(--line);color:var(--ink);backdrop-filter:blur(10px)}
+/* Ripple effect when you click or tap */
+.rip{position:fixed;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid rgba(255,255,255,.85);pointer-events:none;z-index:5;animation:rip 1.2s ease-out forwards}
+@keyframes rip{to{transform:scale(12);opacity:0}}
+/* LAYOUT: header, mascot, title and navigation */
+header,nav,main{position:relative;z-index:1}
+header{max-width:900px;margin:auto;padding:34px 20px 8px;display:flex;align-items:center;gap:18px}
+.mascot{width:76px;flex:none;filter:drop-shadow(0 10px 18px rgba(0,60,100,.35));animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-9px) rotate(-3deg)}}
+h1{font:italic 600 clamp(2.5rem,9vw,4.4rem)/1 "Fraunces",Georgia,serif;margin:0;letter-spacing:-1px;background:linear-gradient(90deg,var(--ink),var(--hi),var(--ink));background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 7s linear infinite}
+@keyframes shim{to{background-position:-220% 0}}
+header p{margin:6px 0 0;color:var(--mute);font-size:1.05rem}
+nav{max-width:900px;margin:14px auto;padding:6px;display:flex;gap:4px;flex-wrap:wrap;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);width:calc(100% - 40px)}
+nav button{flex:1 1 auto;border:0;background:transparent}
+/* Buttons */
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:1.5px solid var(--line);background:var(--inp);color:var(--ink);padding:9px 18px;transition:transform .2s,background .2s}
+button:hover{transform:translateY(-2px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button.on,button.pri{background:var(--acc);color:var(--accink);border-color:transparent;box-shadow:0 8px 20px rgba(255,120,90,.3)}
+/* Main content and the glass-style cards (sections) */
+main{max-width:900px;margin:auto;padding:0 20px 220px}
+section{display:none;border-radius:30px;padding:26px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 24px 60px rgba(2,40,70,.22)}
+section.show{display:block;animation:in .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes in{from{opacity:0;transform:translateY(16px);filter:blur(6px)}}
+/* Headings, form fields and result boxes */
+h2{font:italic 600 1.7rem/1.2 "Fraunces",Georgia,serif;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+label{display:block;font-size:.9rem;color:var(--mute)}
+input,select{width:100%;margin-top:4px;padding:10px 14px;font:inherit;color:var(--ink);background:var(--inp);border:1px solid var(--line);border-radius:14px}
+fieldset{border:1px dashed var(--line);border-radius:18px;margin:18px 0;padding:14px}
+legend{padding:0 8px;color:var(--mute);font-size:.9rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.msg{margin-top:14px;padding:12px 16px;border-radius:16px;background:var(--errbg);color:var(--err);display:none}
+.res{margin-top:18px;padding:20px;border-radius:22px;background:var(--inp);border:1px solid var(--line);display:none;animation:in .5s both}
+.big{font:italic 600 clamp(2.3rem,8vw,3.4rem)/1.1 "Fraunces",Georgia,serif;color:var(--hi)}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}td:last-child,th:last-child{text-align:right}
+.wrap{overflow-x:auto}
+.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;padding:0;list-style:none;margin:0}
+.tips li{background:var(--inp);border:1px solid var(--line);border-radius:22px 22px 22px 6px;padding:16px}.tips b{display:block;margin-bottom:4px;font-family:"Fraunces",Georgia,serif;font-style:italic;font-size:1.1rem}
+.note{color:var(--mute);font-size:.9rem}
+/* BAR GRAPH for the History tab */
+.chart{margin:10px 0 18px;padding:16px 12px 8px;border-radius:22px;background:var(--inp);border:1px solid var(--line);overflow-x:auto}
+.bars{display:flex;align-items:flex-end;gap:10px;height:270px;min-width:max-content;width:100%}
+.col{flex:1 0 58px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.val{font-size:.78rem;color:var(--mute);white-space:nowrap}
+.bar{width:100%;max-width:58px;height:calc((100% - 52px)*var(--h));border-radius:14px 14px 4px 4px;background:linear-gradient(180deg,#8fe3ff,#2a9bd8);box-shadow:inset 0 2px 0 rgba(255,255,255,.55);animation:grow 1s cubic-bezier(.2,.8,.2,1) both;transition:transform .2s}
+.bar:hover{transform:scaleX(1.08)}
+.bar.cur{background:linear-gradient(180deg,#ffc9ba,var(--acc))}
+@keyframes grow{from{height:0}}
+.mo{font-size:.82rem;font-weight:600}
+/* Comparison box and heading for the usage-versus-bill graph */
+.sub{font:italic 600 1.3rem/1.2 "Fraunces",Georgia,serif;margin:28px 0 8px}
+.cmp{margin-top:14px;padding:12px 14px;border-radius:14px;border-left:4px solid var(--acc);background:var(--glass)}
+.up{color:var(--err)}.dn{color:#12a37a}
+/* Turns animations off for people who set "reduce motion" on their device */
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bub,.fish{display:none}}

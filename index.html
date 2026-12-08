@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- HydroBill - index.html: the page structure. Styles are in style.css, logic is in script.js. -->
+<title>HydroBill – Water Consumption and Bill Estimator</title>
+<meta name="claude:search" content="HydroBill is a water bill estimator and usage tracker set inside an animated underwater scene. Enter meter readings for a tiered bill, calculate daily liters, review 12 months of saved history and read water-saving tips. Frosted glass cards, drifting fish, bubbles, light rays and a water level that rises with your usage.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;1,600&family=Outfit:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Animated background: scene, water level and waves (decoration only) -->
+<div class="scene" aria-hidden="true"><div class="rays"></div><div class="caus"></div><div id="life"></div></div>
+<div class="level" id="level" aria-hidden="true"><div class="wave w1"></div><div class="wave w2"></div><div class="gauge" id="gauge">Water level follows your usage</div></div>
+<!-- Header: mascot, title and subtitle -->
+<header>
+<svg class="mascot" viewBox="0 0 64 74" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bdf0ff"/><stop offset="1" stop-color="#2da4e0"/></linearGradient></defs><path d="M32 3C32 3 6 33 6 49a26 26 0 0 0 52 0C58 33 32 3 32 3Z" fill="url(#dg)" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><ellipse cx="21" cy="40" rx="5" ry="9" fill="#fff" fill-opacity=".5" transform="rotate(18 21 40)"/><circle cx="25" cy="50" r="3" fill="#08334d"/><circle cx="39" cy="50" r="3" fill="#08334d"/><path d="M26 58q6 6 12 0" stroke="#08334d" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="19" cy="57" r="3.5" fill="#ff9b85" fill-opacity=".6"/><circle cx="45" cy="57" r="3.5" fill="#ff9b85" fill-opacity=".6"/></svg>
+<div><h1>HydroBill</h1><p>Water consumption and bill estimator</p></div>
+</header>
+<!-- Navigation tabs (the four functions in the flowchart plus Exit) -->
+<nav id="nav">
+<button data-t="bill" class="on">Hydro Bill</button>
+<button data-t="daily">Daily usage</button>
+<button data-t="hist">History</button>
+<button data-t="tips">Tips</button>
+<button data-t="exit">Exit</button>
+</nav>
+<!-- Main content -->
+<main>
+
+<!-- FUNCTION 1 - Hydro Bill: readings, editable rates, result and usage-versus-bill graph -->
+<section id="bill" class="show">
+<h2>Hydro Bill</h2>
+<div class="grid">
+<label>Billing month<input id="month" type="month"></label>
+<label>Customer type<select id="ctype"><option>Residential</option><option>Commercial</option><option>Institutional</option></select></label>
+<label>Previous reading (m³)<input id="prev" type="number" min="0" step="0.01"></label>
+<label>Current reading (m³)<input id="curr" type="number" min="0" step="0.01"></label>
+</div>
+<fieldset><legend>Sample rates and charges (edit to match your provider)</legend>
+<div class="grid">
+<label>Minimum charge, first 10 m³ (₱)<input id="rmin" type="number" min="0" step="0.01" value="150"></label>
+<label>Rate per m³, 11–20 (₱)<input id="r1" type="number" min="0" step="0.01" value="20"></label>
+<label>Rate per m³, 21–30 (₱)<input id="r2" type="number" min="0" step="0.01" value="25"></label>
+<label>Rate per m³, above 30 (₱)<input id="r3" type="number" min="0" step="0.01" value="30"></label>
+<label>Environmental fee (%)<input id="env" type="number" min="0" step="0.01" value="20"></label>
+<label>Tax (%)<input id="tax" type="number" min="0" step="0.01" value="12"></label>
+</div></fieldset>
+<div class="row"><button class="pri" id="calc">Estimate bill</button><button id="resetb">Clear form</button></div>
+<div class="msg" id="err" role="alert"></div>
+<div class="res" id="out" aria-live="polite"></div>
+<h3 class="sub">How usage and rate changes affect your bill</h3>
+<div class="chart" id="curve"></div>
+<p class="note" id="curvenote"></p>
+</section>
+
+<!-- FUNCTION 2 - Daily usage calculator -->
+<section id="daily">
+<h2>Daily usage calculator</h2>
+<div class="grid">
+<label>Shower (minutes)<input id="d1" type="number" min="0" value="10"></label>
+<label>Toilet flushes<input id="d2" type="number" min="0" value="12"></label>
+<label>Faucet (minutes)<input id="d3" type="number" min="0" value="10"></label>
+<label>Laundry loads<input id="d4" type="number" min="0" value="1"></label>
+<label>Garden hose (minutes)<input id="d5" type="number" min="0" value="0"></label>
+</div>
+<p class="note">App assumptions: shower 9 L/min, flush 6 L, faucet 6 L/min, laundry 50 L/load, garden hose 12 L/min.</p>
+<div class="row"><button class="pri" id="dcalc">Calculate liters per day</button></div>
+<div class="msg" id="derr" role="alert"></div>
+<div class="res" id="dout" aria-live="polite"></div>
+</section>
+
+<!-- FUNCTION 3 - Consumption history with bar graph and table -->
+<section id="hist">
+<h2>Consumption history</h2>
+<p class="note">Latest 12 saved calculations, in the order you saved them. Saved only in this browser.</p>
+<div class="row" style="margin:0 0 6px"><button id="mu" class="pri">Usage (m³)</button><button id="mb">Estimated bill (₱)</button></div>
+<div class="chart" id="chart"></div>
+<p class="note">The coral bar is your most recent saved month.</p>
+<div class="wrap" id="htable"></div>
+<div class="row"><button id="hclear">Clear history</button></div>
+<div class="msg" id="hconf" style="background:var(--inp);color:var(--ink)">Clear all saved history in this browser?
+<div class="row"><button class="pri" id="hyes">Yes, clear it</button><button id="hno">No, keep it</button></div></div>
+</section>
+
+<!-- FUNCTION 4 - Water-saving tips -->
+<section id="tips">
+<h2>Water-saving tips</h2>
+<ul class="tips">
+<li><b>Take shorter showers</b>Cutting two minutes saves about 18 liters each time.</li>
+<li><b>Fix leaks</b>A dripping faucet or running toilet can waste hundreds of liters a day.</li>
+<li><b>Run full laundry loads</b>One full load uses less water than two half loads.</li>
+<li><b>Water plants wisely</b>Water early morning or evening so less evaporates.</li>
+</ul>
+</section>
+
+<!-- Exit screen -->
+<section id="exit">
+<h2>You have exited HydroBill</h2>
+<p>Thanks for tracking your water use. Your saved history stays in this browser.</p>
+<div class="row"><button class="pri" data-t="bill">Open HydroBill again</button></div>
+</section>
+</main>
+<script src="script.js"></script>
+</body>
+</html>
