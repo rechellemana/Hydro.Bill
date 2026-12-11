@@ -24,6 +24,7 @@
 <button data-t="daily">Daily usage</button>
 <button data-t="hist">History</button>
 <button data-t="tips">Tips</button>
+<button data-t="acct" id="navacct">Log in</button>
 <button data-t="exit">Exit</button>
 </nav>
 <!-- Main content -->
@@ -74,13 +75,13 @@
 <!-- FUNCTION 3 - Consumption history with bar graph and table -->
 <section id="hist">
 <h2>Consumption history</h2>
-<p class="note">Latest 12 saved calculations, in the order you saved them. Saved only in this browser.</p>
+<p class="note" id="hnote">Latest 12 saved calculations, newest first. Saved to your account.</p>
 <div class="row" style="margin:0 0 6px"><button id="mu" class="pri">Usage (m³)</button><button id="mb">Estimated bill (₱)</button></div>
 <div class="chart" id="chart"></div>
 <p class="note">The coral bar is your most recent saved month.</p>
 <div class="wrap" id="htable"></div>
 <div class="row"><button id="hclear">Clear history</button></div>
-<div class="msg" id="hconf" style="background:var(--inp);color:var(--ink)">Clear all saved history in this browser?
+<div class="msg" id="hconf" style="background:var(--inp);color:var(--ink)">Clear all saved history from your account?
 <div class="row"><button class="pri" id="hyes">Yes, clear it</button><button id="hno">No, keep it</button></div></div>
 </section>
 
@@ -95,13 +96,41 @@
 </ul>
 </section>
 
+<!-- ACCOUNT - log in, create an account, reset a password, log out -->
+<section id="acct">
+<h2 id="atitle">Log in</h2>
+<div id="aout">
+<p class="note">Log in to save bill estimates to your account and see your history on any device.</p>
+<div class="row" style="margin:0 0 14px"><button id="tlogin" class="pri" type="button">Log in</button><button id="tsignup" type="button">Create account</button></div>
+<form id="aform" novalidate>
+<div class="grid">
+<label id="nlab" hidden>Name<input id="aname" autocomplete="name"></label>
+<label>Email<input id="aemail" type="email" autocomplete="email"></label>
+<label id="plab">Password<input id="apass" type="password" autocomplete="current-password"></label>
+</div>
+<div class="row"><button class="pri" id="asubmit" type="submit">Log in</button><button type="button" id="aforgot" class="link">Forgot password?</button></div>
+</form>
+</div>
+<div id="ain" hidden>
+<p>Signed in as <b id="awho"></b></p>
+<div class="row"><button class="pri" data-t="hist" type="button">View my history</button><button id="alogout" type="button">Log out</button></div>
+</div>
+<form id="areset" hidden novalidate>
+<p class="note" id="aresetnote">Choose a new password for your account.</p>
+<div class="grid"><label>New password<input id="anew" type="password" autocomplete="new-password"></label></div>
+<div class="row"><button class="pri" type="submit" id="aresetbtn">Save new password</button></div>
+</form>
+<div class="msg" id="aerr" role="alert"></div>
+<div class="msg ok" id="aok" role="status"></div>
+</section>
+
 <!-- Exit screen -->
 <section id="exit">
 <h2>You have exited HydroBill</h2>
-<p>Thanks for tracking your water use. Your saved history stays in this browser.</p>
+<p>Thanks for tracking your water use. Your saved history stays in your account.</p>
 <div class="row"><button class="pri" data-t="bill">Open HydroBill again</button></div>
 </section>
 </main>
-<script src="script.js"></script>
+<script type="module" src="script.js"></script>
 </body>
 </html>

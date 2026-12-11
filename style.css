@@ -92,3 +92,7 @@ td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}td:las
 .up{color:var(--err)}.dn{color:#12a37a}
 /* Turns animations off for people who set "reduce motion" on their device */
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bub,.fish{display:none}}
+/* ACCOUNT: success messages, text-style buttons and hidden helpers */
+[hidden]{display:none!important}
+.msg.ok{background:rgba(18,163,122,.28);color:var(--ink)}
+button.link{background:none;border:0;color:var(--hi);text-decoration:underline;padding:9px 4px}
