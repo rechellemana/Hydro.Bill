@@ -1,5 +1,6 @@
 // HydroBill - script.js
-// All the logic: calculations, validation, saving history, graphs and animation.
+// All the logic: calculations, validation, accounts, saving history, graphs and animation.
+import {login,signup,logout,getUser,handleAuthCallback,onAuthChange,AUTH_EVENTS,requestPasswordRecovery,updateUser,acceptInvite,AuthError,MissingIdentityError} from "@netlify/identity";
 
 // HELPERS: $ finds an element by id; peso formats money
 const $=id=>document.getElementById(id);
@@ -8,7 +9,7 @@ const peso=n=>"₱"+n.toLocaleString("en-PH",{minimumFractionDigits:2,maximumFra
 function show(t){document.querySelectorAll("section").forEach(s=>s.classList.toggle("show",s.id===t));
 document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
 if(t==="hist")renderHist();window.scrollTo(0,0)}
-document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>show(b.dataset.t));
+document.addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)show(b.dataset.t)});
 $("month").value=new Date().toISOString().slice(0,7);
 
 // living scene: bubbles and fish
@@ -57,9 +58,15 @@ function drawCurve(){
 ["prev","curr","rmin","r1","r2","r3","env","tax"].forEach(k=>$(k).addEventListener("input",drawCurve));
 $("resetb").addEventListener("click",()=>setTimeout(drawCurve));
 drawCurve();
-// HISTORY STORAGE: saved in the browser (localStorage), never on a server
-function loadH(){try{return JSON.parse(localStorage.getItem("aquatrack-history")||"[]")}catch(e){return[]}}
-function saveH(a){try{localStorage.setItem("aquatrack-history",JSON.stringify(a));return true}catch(e){return false}}
+// HISTORY STORAGE: saved to the signed-in user's account in Netlify Database through /api/history
+let hist=[],user=null,pending=null;
+const LOCAL_KEY="aquatrack-history"; // older versions saved history in the browser under this key
+const toEntry=r=>({month:r.month,type:r.type,usage:r.usage,bill:r.bill,at:Date.parse(r.createdAt)});
+async function api(method,body){
+ const r=await fetch("/api/history",{method,credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+ const d=await r.json().catch(()=>null);
+ if(!r.ok)throw Object.assign(new Error(d&&d.error||"Something went wrong. Please try again."),{status:r.status});
+ hist=(d||[]).map(toEntry);return hist}
 
 // FUNCTION 1 - calculate the bill: validate readings, apply tiers, compare with the last estimate, offer to save
 function calcBill(){
@@ -74,7 +81,7 @@ function calcBill(){
  const rows=[["Minimum charge (first 10 m³)",g("rmin")],["11–20 m³: "+t1.toFixed(2)+" m³ × "+peso(g("r1")),t1*g("r1")],["21–30 m³: "+t2.toFixed(2)+" m³ × "+peso(g("r2")),t2*g("r2")],["Above 30 m³: "+t3.toFixed(2)+" m³ × "+peso(g("r3")),t3*g("r3")]];
  const sub=rows.reduce((s,r)=>s+r[1],0),env=sub*g("env")/100,tax=(sub+env)*g("tax")/100,total=sub+env+tax;
  rows.push(["Water charge subtotal",sub],["Environmental fee ("+g("env")+"%)",env],["Tax ("+g("tax")+"%)",tax]);
- last={month:$("month").value,type:$("ctype").value,usage:use,bill:+total.toFixed(2)};
+ last={month:$("month").value,type:$("ctype").value,usage:use,bill:+total.toFixed(2)};const entry=Object.assign({},last);
  const R=rates(),marg=(use<20?R.r1:use<30?R.r2:R.r3)*(1+R.env/100)*(1+R.tax/100);
  let cmp;
  if(!prevEst){cmp='This is your first estimate. Change the readings or a rate and estimate again to see exactly what changed.'}
@@ -85,12 +92,15 @@ function calcBill(){
  cmp+=use<10?' Usage up to 10 m³ is covered by the minimum charge, so extra water adds nothing until you pass 10 m³.':' Each extra m³ you use now adds about '+peso(marg)+' to the bill.';
  const cmpHTML='<div class="cmp">'+cmp+'</div>';
  prevEst={use:use,total:total,R:R};drawCurve();
- out.innerHTML='<div>Estimated total</div><div class="big">'+peso(0)+'</div><p>Consumption: <b>'+use+' m³</b> ('+$("ctype").value+', '+$("month").value+')</p><div class="wrap"><table>'+rows.map(r=>"<tr><td>"+r[0]+"</td><td>"+peso(r[1])+"</td></tr>").join("")+'</table></div>'+cmpHTML+'<div class="row"><button class="pri" id="sv">Save to history</button><button id="nosv">Don’t save</button></div><p class="note" id="svmsg"></p>';
+ out.innerHTML='<div>Estimated total</div><div class="big">'+peso(0)+'</div><p>Consumption: <b>'+use+' m³</b> ('+$("ctype").value+', '+$("month").value+')</p><div class="wrap"><table>'+rows.map(r=>"<tr><td>"+r[0]+"</td><td>"+peso(r[1])+"</td></tr>").join("")+'</table></div>'+cmpHTML+'<div class="row"><button class="pri" id="sv">Save to history</button><button id="nosv">Don’t save</button></div><p class="note" id="svmsg" aria-live="polite"></p>';
  out.style.display="block";countUp(out.querySelector(".big"),total,peso);
  setLevel(use*1.4,"Water level: "+use+" m³ this month");
- $("sv").onclick=()=>{const h=loadH();h.push(Object.assign({},last,{at:Date.now()}));h.sort((a,b)=>(b.at||0)-(a.at||0));
-  $("svmsg").textContent=saveH(h.slice(0,12))?"Saved to your browser history.":"Couldn’t save in this browser.";$("sv").disabled=true};
- $("nosv").onclick=()=>{$("svmsg").textContent="Not saved."};
+ $("sv").onclick=async()=>{const m=$("svmsg");
+  if(!user){pending={entry,btn:$("sv"),msg:m};m.innerHTML='Log in or create an account to save this estimate. <button class="link" data-t="acct" type="button">Log in</button>';return}
+  $("sv").disabled=true;m.textContent="Saving…";
+  try{await api("POST",entry);m.textContent="Saved to your account."}
+  catch(e){$("sv").disabled=false;m.textContent=e.status===401?"Your session ended. Log in again to save.":e.message}};
+ $("nosv").onclick=()=>{pending=null;$("svmsg").textContent="Not saved."};
 }
 $("calc").onclick=calcBill;
 $("resetb").onclick=()=>{$("prev").value="";$("curr").value="";$("err").style.display="none";$("out").style.display="none";setLevel(0,"Water level follows your usage")};
@@ -116,12 +126,87 @@ function drawChart(h){
  el.innerHTML='<div class="bars">'+d.map((x,i)=>{const v=x[metric],lab=metric==="usage"?v+" m³":peso(v),mo0=new Date(x.month+"-01").toLocaleDateString("en",{month:"short",year:"2-digit",timeZone:"UTC"});const k=d.slice(0,i+1).filter(y=>y.month===x.month).length,mo=d.filter(y=>y.month===x.month).length>1?mo0+" #"+k:mo0;
   return '<div class="col" title="'+x.month+": "+lab+'"><span class="val">'+lab+'</span><div class="bar'+(i===d.length-1?" cur":"")+'" style="--h:'+Math.max(v/max,.03).toFixed(3)+';animation-delay:'+i*70+'ms"></div><span class="mo">'+mo+'</span></div>'}).join("")+'</div>';
 }
-function pick(m){metric=m;$("mu").classList.toggle("pri",m==="usage");$("mb").classList.toggle("pri",m==="bill");drawChart(loadH().slice(0,12))}
+function pick(m){metric=m;$("mu").classList.toggle("pri",m==="usage");$("mb").classList.toggle("pri",m==="bill");drawChart(hist)}
 $("mu").onclick=()=>pick("usage");$("mb").onclick=()=>pick("bill");
-function renderHist(){
- const h=loadH().slice(0,12),el=$("htable");$("hconf").style.display="none";drawChart(h);
+function histView(){
+ const h=hist,el=$("htable");drawChart(h);$("hclear").hidden=!h.length;
  el.innerHTML=h.length?'<table><tr><th>Month</th><th>Usage</th><th>Estimated bill</th></tr>'+h.map(x=>"<tr><td>"+x.month+" ("+x.type+")</td><td>"+x.usage+" m³</td><td>"+peso(x.bill)+"</td></tr>").join("")+"</table>":'<p>No saved months yet. Estimate a bill and choose Save to history.</p>';
+}
+async function renderHist(){
+ const el=$("htable"),ch=$("chart");$("hconf").style.display="none";
+ if(!user){hist=[];ch.innerHTML='<p class="note">Your bar graph will appear here once you log in and save a month.</p>';$("hclear").hidden=true;
+  el.innerHTML='<p>Log in to see the bill estimates saved to your account.</p><div class="row"><button class="pri" data-t="acct" type="button">Log in or create an account</button></div>';return}
+ el.innerHTML='<p class="note">Loading your history…</p>';
+ try{await api("GET");histView()}
+ catch(e){if(e.status===401){setUser(null);return}el.innerHTML='<p>'+e.message+'</p>'}
 }
 $("hclear").onclick=()=>{$("hconf").style.display="block"};
 $("hno").onclick=()=>{$("hconf").style.display="none"};
-$("hyes").onclick=()=>{try{localStorage.removeItem("aquatrack-history")}catch(e){}renderHist()};
+$("hyes").onclick=async()=>{$("hyes").disabled=true;try{await api("DELETE");$("hconf").style.display="none";histView()}catch(e){$("htable").innerHTML='<p>'+e.message+'</p>'}$("hyes").disabled=false};
+
+// ACCOUNTS: log in, create an account, reset a password and log out (Netlify Identity)
+let mode="login";
+const aerr=$("aerr"),aok=$("aok");
+function say(el,t){aerr.style.display=aok.style.display="none";if(t){el.textContent=t;el.style.display="block"}}
+function authMsg(e){
+ if(e instanceof MissingIdentityError)return"Accounts aren’t available here right now.";
+ if(e instanceof AuthError){const st=e.status;
+  if(st===401||st===400)return mode==="login"&&/confirm/i.test(e.message)?"Confirm your email first: open the link we sent you, then log in.":mode==="login"?"Invalid email or password.":e.message;
+  if(st===403)return"New sign-ups are closed. Ask the site owner for an invite.";
+  if(st===422)return/password/i.test(e.message)?"Choose a longer password (at least 6 characters).":"Check your email address and password.";
+  if(st===429)return"Too many attempts. Check your inbox for the earlier email, or try again in a few minutes.";
+  return e.message}
+ return"Something went wrong. Please try again."}
+function setMode(m){mode=m;say();
+ $("tlogin").classList.toggle("pri",m!=="signup");$("tsignup").classList.toggle("pri",m==="signup");
+ $("nlab").hidden=m!=="signup";$("plab").hidden=m==="forgot";$("aforgot").textContent=m==="forgot"?"Back to log in":"Forgot password?";
+ $("apass").autocomplete=m==="signup"?"new-password":"current-password";
+ $("asubmit").textContent=m==="signup"?"Create account":m==="forgot"?"Send reset link":"Log in";
+ $("atitle").textContent=m==="signup"?"Create an account":m==="forgot"?"Reset your password":"Log in"}
+$("tlogin").onclick=()=>setMode("login");$("tsignup").onclick=()=>setMode("signup");
+$("aforgot").onclick=()=>setMode(mode==="forgot"?"login":"forgot");
+function renderAcct(){
+ $("aout").hidden=!!user;$("ain").hidden=!user;$("navacct").textContent=user?"Account":"Log in";
+ if(user){$("awho").textContent=user.email;$("atitle").textContent="Your account";$("areset").hidden=true}else setMode(mode)}
+function setUser(u){const changed=(user&&user.id)!==(u&&u.id);user=u||null;renderAcct();
+ if(changed){if(user)afterLogin();else{hist=[];if($("hist").classList.contains("show"))renderHist()}}}
+// After logging in: move any history saved by the older browser-only version, then finish a save that was waiting
+async function afterLogin(){
+ let local=[];try{local=JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]")}catch(e){}
+ if(Array.isArray(local)&&local.length){try{await api("POST",{entries:local.slice(0,12)});localStorage.removeItem(LOCAL_KEY);say(aok,"Your history from this browser was moved to your account.")}catch(e){}}
+ if(pending){const p=pending;pending=null;p.btn.disabled=true;
+  try{await api("POST",p.entry);p.msg.textContent="Saved to your account.";show("bill")}catch(e){p.btn.disabled=false;p.msg.textContent=e.message}}
+ if($("hist").classList.contains("show"))renderHist()}
+$("aform").onsubmit=async e=>{e.preventDefault();say();
+ const em=$("aemail").value.trim(),pw=$("apass").value,b=$("asubmit");
+ if(!/^\S+@\S+\.\S+$/.test(em)){say(aerr,"Enter a valid email address.");$("aemail").focus();return}
+ if(mode!=="forgot"&&!pw){say(aerr,"Enter your password.");$("apass").focus();return}
+ b.disabled=true;
+ try{
+  if(mode==="forgot"){await requestPasswordRecovery(em);say(aok,"If an account uses that email, a password reset link is on its way.")}
+  else if(mode==="signup"){const name=$("aname").value.trim();const u=await signup(em,pw,name?{full_name:name}:undefined);
+   if(u&&u.emailVerified){$("apass").value="";setUser(u);say(aok,"Account created. You’re logged in.")}
+   else{setMode("login");say(aok,"Almost there: check your email and open the confirmation link, then log in.")}}
+  else{const u=await login(em,pw);$("apass").value="";setUser(u);say(aok,"You’re logged in.")}
+ }catch(err){say(aerr,authMsg(err))}
+ b.disabled=false};
+$("alogout").onclick=async()=>{try{await logout()}catch(e){}setUser(null);say(aok,"You’re logged out.")};
+// Password reset and invite links land back here with a token in the address
+let inviteToken=null;
+$("areset").onsubmit=async e=>{e.preventDefault();say();const pw=$("anew").value,b=$("aresetbtn");
+ if(pw.length<6){say(aerr,"Choose a password with at least 6 characters.");return}
+ b.disabled=true;
+ try{const u=inviteToken?await acceptInvite(inviteToken,pw):await updateUser({password:pw});inviteToken=null;$("anew").value="";$("areset").hidden=true;setUser(u);say(aok,"Password saved. You’re logged in.")}
+ catch(err){say(aerr,authMsg(err))}
+ b.disabled=false};
+function askPassword(title,note){show("acct");$("aout").hidden=$("ain").hidden=true;$("areset").hidden=false;$("atitle").textContent=title;$("aresetnote").textContent=note;$("anew").focus()}
+(async()=>{
+ try{const r=await handleAuthCallback();
+  if(r){history.replaceState(null,"",location.pathname+location.search);
+   if(r.type==="recovery"){askPassword("Set a new password","Choose a new password for your account.")}
+   else if(r.type==="invite"){inviteToken=r.token;askPassword("Accept your invite","Choose a password to finish creating your account.")}
+   else{setUser(r.user);show("acct");say(aok,r.type==="confirmation"?"Email confirmed. You’re logged in.":r.type==="email_change"?"Email address updated.":"You’re logged in.")}}}
+ catch(e){show("acct");say(aerr,e instanceof AuthError?"That link has expired or was already used. Log in, or request a new link.":authMsg(e))}
+ if(!inviteToken&&$("areset").hidden)setUser(await getUser());
+ onAuthChange((ev,u)=>{if(ev===AUTH_EVENTS.LOGOUT)setUser(null);else if(ev===AUTH_EVENTS.LOGIN||ev===AUTH_EVENTS.USER_UPDATED)setUser(u)});
+})();
